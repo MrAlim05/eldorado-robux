@@ -111,7 +111,7 @@ td.num, th.num { text-align: right; }
 </div>
 </div>
 
-<script src="data.js"></script>
+<script>document.write('<script src="data.js?t=' + Date.now() + '"><\/script>'); /* contourne le cache de GitHub Pages */</script>
 <script>
 "use strict";
 const DATA = window.ELDORADO || { releves: [], cible: 0, tolerance: 0 };
@@ -123,6 +123,7 @@ const SVGNS = "http://www.w3.org/2000/svg";
 
 const fmtPrix = v => v == null ? "-" : v.toLocaleString("fr-FR", { minimumFractionDigits: 5, maximumFractionDigits: 5 }) + " €";
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const note = r => r.avis ? `${r.note_pct} % (${fmtInt(r.avis)} avis)` : "aucun avis";
 const fmtInt = v => v == null ? "-" : Number(v).toLocaleString("fr-FR");
 const fmtDate = d => d.toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const css = name => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim();
@@ -178,7 +179,7 @@ function renderTiles(rows) {
   const enZone = last.prix_min <= SEUIL;
   box.innerHTML = `
     <div class="tile"><div class="label">Prix actuel</div><div class="value">${fmtPrix(last.prix_min)}</div>
-      <div class="sub">${esc(last.vendeur)} · ${last.note_pct ?? "-"} % · ${fmtInt(last.avis)} avis · ${esc(last.delai)}</div></div>
+      <div class="sub">${esc(last.vendeur)} · ${note(last)} · ${esc(last.delai)}</div></div>
     <div class="tile"><div class="label">Plus bas sur la période</div><div class="value">${fmtPrix(low.prix_min)}</div>
       <div class="sub">${fmtDate(low.t)} · ${esc(low.vendeur)}</div></div>
     <div class="tile"><div class="label">Alerte Discord</div><div class="value">≤ ${fmtPrix(SEUIL)}</div>
@@ -348,7 +349,7 @@ function renderTable(rows) {
   const last = rows.slice(-30).reverse();
   document.getElementById("table").innerHTML = last.length ? `<table>
     <thead><tr><th>Relevé</th><th class="num">Prix / unité</th><th class="num">2e offre</th><th>Vendeur</th><th class="num">Note</th><th class="num">Qté min.</th><th class="num">Stock</th><th>Délai</th></tr></thead>
-    <tbody>${last.map(r => `<tr><td>${fmtDate(r.t)}</td><td class="num">${fmtPrix(r.prix_min)}</td><td class="num">${fmtPrix(r.prix_2e)}</td><td>${esc(r.vendeur)}</td><td class="num">${r.note_pct ?? "-"} %</td><td class="num">${fmtInt(r.qte_min)}</td><td class="num">${fmtInt(r.stock)}</td><td>${esc(r.delai)}</td></tr>`).join("")}</tbody></table>`
+    <tbody>${last.map(r => `<tr><td>${fmtDate(r.t)}</td><td class="num">${fmtPrix(r.prix_min)}</td><td class="num">${fmtPrix(r.prix_2e)}</td><td>${esc(r.vendeur)}</td><td class="num">${note(r)}</td><td class="num">${fmtInt(r.qte_min)}</td><td class="num">${fmtInt(r.stock)}</td><td>${esc(r.delai)}</td></tr>`).join("")}</tbody></table>`
     : '<div class="empty">Pas encore de relevés.</div>';
 }
 

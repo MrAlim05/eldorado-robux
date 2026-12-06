@@ -160,7 +160,7 @@ def message_alerte(releve: dict, cfg: dict) -> dict:
                 {"name": "Prix / unité", "value": f"{p:.5f} {releve['devise']}", "inline": True},
                 {"name": "Cible", "value": f"{cfg['prix_cible']:.5f} ± {cfg['tolerance']:.5f}", "inline": True},
                 {"name": "Prix pour 1 000 R$", "value": f"{p * 1000:.2f} {releve['devise']}", "inline": True},
-                {"name": "Vendeur", "value": f"{releve['vendeur']} ({releve['note_pct']} %, {releve['avis']} avis)", "inline": True},
+                {"name": "Vendeur", "value": f"{releve['vendeur']} ({releve['note_pct']} %, {releve['avis']} avis)" if releve["avis"] else f"{releve['vendeur']} (aucun avis)", "inline": True},
                 {"name": "Qté min. / stock", "value": f"{releve['qte_min']} / {releve['stock']}", "inline": True},
                 {"name": "Délai garanti", "value": str(releve["delai"]), "inline": True},
                 {"name": "Historique", "value": f"[Voir le graphique]({cfg.get('page_graphique', '')})", "inline": False},
