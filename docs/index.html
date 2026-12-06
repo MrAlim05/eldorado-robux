@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prix des Robux - Eldorado</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f6;
+  --surface-1: #ffffff;
+  --surface-2: #efefef;
+  --grid: #e4e4e4;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --series-1: #257de0;
+  --good: #008a17;
+  --seq-1: #cce3fd; --seq-2: #9dc8f7; --seq-3: #6aabf1; --seq-4: #338ced; --seq-5: #2370cd; --seq-6: #1757ac; --seq-7: #0e3d7e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --surface-2: #262626;
+    --grid: #2e2e2e;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --good: #0aac23;
+    --seq-1: #0e3d7e; --seq-2: #0f4a96; --seq-3: #1757ac; --seq-4: #1b64be; --seq-5: #257de0; --seq-6: #519ced; --seq-7: #9dc8f7;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh; padding: 24px; }
+.wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+h1 { font-size: 20px; margin: 0; font-weight: 600; }
+.muted { color: var(--text-secondary); font-size: 13px; }
+a { color: var(--series-1); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.tile, .card { background: var(--surface-1); border-radius: 10px; padding: 14px 16px; }
+.tile .label { font-size: 13px; color: var(--text-secondary); }
+.tile .value { font-size: 24px; font-weight: 600; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.tile .sub { font-size: 12px; color: var(--text-secondary); }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--good); }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.filters button { border: 1px solid var(--grid); background: var(--surface-1); color: var(--text-primary); border-radius: 6px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.card h2 { font-size: 15px; margin: 0; font-weight: 600; }
+.card .muted { margin: 2px 0 10px; }
+.chart { position: relative; width: 100%; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg .strong { fill: var(--text-primary); font-weight: 600; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--grid); border-radius: 6px; padding: 6px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 2px 10px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 2; }
+.tip b { font-variant-numeric: tabular-nums; }
+.legend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
+.legend .ramp { display: flex; }
+.legend .ramp span { width: 22px; height: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+th { color: var(--text-secondary); font-weight: 500; }
+td.num, th.num { text-align: right; }
+.empty { padding: 40px 0; text-align: center; color: var(--text-secondary); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Prix des Robux sur Eldorado</h1>
+      <div class="muted" id="meta"></div>
+    </div>
+    <div class="filters" role="group" aria-label="Période">
+      <button data-range="1">24 h</button>
+      <button data-range="7">7 jours</button>
+      <button data-range="30">30 jours</button>
+      <button data-range="0">Tout</button>
+    </div>
+  </header>
+
+  <section class="tiles" id="tiles"></section>
+
+  <section class="card">
+    <h2>Prix le plus bas à chaque relevé</h2>
+    <div class="muted" id="line-sub">€ par Robux, meilleure offre active</div>
+    <div class="chart" id="line"></div>
+  </section>
+
+  <section class="card">
+    <h2>Prix moyen selon l'heure de la journée</h2>
+    <div class="muted">Moyenne du prix le plus bas relevé à chaque heure, sur la période choisie</div>
+    <div class="chart" id="hours"></div>
+  </section>
+
+  <section class="card">
+    <h2>Jour × heure</h2>
+    <div class="muted">Prix moyen par créneau, classé du plus cher au moins cher. Plus la couleur est marquée, moins c'est cher.</div>
+    <div class="chart" id="heat"></div>
+    <div class="legend" id="heat-legend"></div>
+  </section>
+
+  <section class="card">
+    <h2>Derniers relevés</h2>
+    <div class="muted">Les 30 plus récents de la période</div>
+    <div id="table"></div>
+  </section>
+</div>
+</div>
+
+<script src="data.js"></script>
+<script>
+"use strict";
+const DATA = window.ELDORADO || { releves: [], cible: 0, tolerance: 0 };
+const ROWS = DATA.releves.map(r => ({ ...r, t: new Date(r.horodatage) })).filter(r => !isNaN(r.t)).sort((a, b) => a.t - b.t);
+const DEVISE = ROWS.length ? ROWS[ROWS.length - 1].devise : "EUR";
+const SEUIL = DATA.cible + DATA.tolerance;
+const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const SVGNS = "http://www.w3.org/2000/svg";
+
+const fmtPrix = v => v == null ? "-" : v.toLocaleString("fr-FR", { minimumFractionDigits: 5, maximumFractionDigits: 5 }) + " €";
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmtInt = v => v == null ? "-" : Number(v).toLocaleString("fr-FR");
+const fmtDate = d => d.toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const css = name => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim();
+
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function svgText(parent, x, y, txt, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = txt; return t; }
+
+function niceTicks(min, max, count = 5) {
+  if (min === max) { const d = Math.abs(min) * 0.05 || 0.0001; min -= d; max += d; }
+  const raw = (max - min) / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+  const ticks = [];
+  for (let v = lo; v <= hi + step / 2; v += step) ticks.push(+v.toPrecision(10));
+  return { lo, hi, ticks, step };
+}
+
+function tooltip(container) {
+  let tip = container.querySelector(".tip");
+  if (!tip) { tip = document.createElement("div"); tip.className = "tip"; container.appendChild(tip); }
+  return {
+    show(html, x, y) {
+      tip.innerHTML = html; tip.style.display = "block";
+      const w = tip.offsetWidth, cw = container.clientWidth;
+      tip.style.left = Math.min(Math.max(x + 12, 0), cw - w) + "px";
+      tip.style.top = Math.max(y - tip.offsetHeight - 10, 0) + "px";
+    },
+    hide() { tip.style.display = "none"; }
+  };
+}
+
+let rangeDays = 7;
+function filtered() {
+  if (!rangeDays || !ROWS.length) return ROWS;
+  const fin = ROWS[ROWS.length - 1].t.getTime();
+  return ROWS.filter(r => r.t.getTime() >= fin - rangeDays * 864e5);
+}
+
+// ---------- tuiles ----------
+function renderTiles(rows) {
+  const box = document.getElementById("tiles");
+  if (!ROWS.length) { box.innerHTML = ""; return; }
+  const last = ROWS[ROWS.length - 1];
+  const low = rows.reduce((a, r) => r.prix_min < a.prix_min ? r : a, rows[0]);
+  const byHour = hourStats(rows).filter(h => h.n);
+  const best = byHour.reduce((a, h) => !a || h.avg < a.avg ? h : a, null);
+  const enZone = last.prix_min <= SEUIL;
+  box.innerHTML = `
+    <div class="tile"><div class="label">Prix actuel</div><div class="value">${fmtPrix(last.prix_min)}</div>
+      <div class="sub">${esc(last.vendeur)} · ${last.note_pct ?? "-"} % · ${fmtInt(last.avis)} avis · ${esc(last.delai)}</div></div>
+    <div class="tile"><div class="label">Plus bas sur la période</div><div class="value">${fmtPrix(low.prix_min)}</div>
+      <div class="sub">${fmtDate(low.t)} · ${esc(low.vendeur)}</div></div>
+    <div class="tile"><div class="label">Alerte Discord</div><div class="value">≤ ${fmtPrix(SEUIL)}</div>
+      <div class="sub">${enZone ? '<span class="badge">● Prix dans la zone</span>' : `cible ${fmtPrix(DATA.cible)} ± ${fmtPrix(DATA.tolerance)}`}</div></div>
+    <div class="tile"><div class="label">Heure la moins chère</div><div class="value">${best ? best.h + " h" : "-"}</div>
+      <div class="sub">${best ? "moyenne " + fmtPrix(best.avg) + " · " + best.n + " relevés" : "pas assez de données"}</div></div>
+    <div class="tile"><div class="label">Relevés sur la période</div><div class="value">${fmtInt(rows.length)}</div>
+      <div class="sub">${fmtInt(ROWS.length)} au total depuis le ${ROWS[0].t.toLocaleDateString("fr-FR")}</div></div>`;
+}
+
+// ---------- courbe ----------
+const TIME_STEPS = [
+  [36e5, "h"], [3 * 36e5, "h"], [6 * 36e5, "h"], [12 * 36e5, "h"],
+  [864e5, "d"], [2 * 864e5, "d"], [7 * 864e5, "d"], [14 * 864e5, "d"], [30 * 864e5, "d"]
+];
+function timeTicks(t0, t1, max = 7) {
+  const [step, unit] = TIME_STEPS.find(([s]) => (t1 - t0) / s <= max) || TIME_STEPS[TIME_STEPS.length - 1];
+  const start = new Date(t0);
+  if (unit === "h") { start.setMinutes(0, 0, 0); start.setHours(Math.ceil(start.getHours() / (step / 36e5)) * (step / 36e5)); }
+  else { start.setHours(0, 0, 0, 0); start.setDate(start.getDate() + 1); }
+  const out = [];
+  for (let t = start.getTime(); t <= t1; t += step) if (t >= t0) out.push(new Date(t));
+  return { ticks: out, unit };
+}
+
+function renderLine(rows) {
+  const box = document.getElementById("line");
+  box.innerHTML = "";
+  if (rows.length < 2) { box.innerHTML = `<div class="empty">Il faut au moins 2 relevés pour tracer la courbe (${rows.length} pour l'instant).</div>`; return; }
+  const W = box.clientWidth, H = 300, m = { l: 78, r: 16, t: 14, b: 28 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Courbe du prix le plus bas dans le temps" }, box);
+  const t0 = rows[0].t.getTime(), t1 = rows[rows.length - 1].t.getTime();
+  const vals = rows.map(r => r.prix_min);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const cibleVisible = SEUIL >= lo - (hi - lo) * 0.5 && DATA.cible <= hi;
+  if (cibleVisible) { lo = Math.min(lo, DATA.cible); hi = Math.max(hi, DATA.cible); }
+  const yt = niceTicks(lo, hi, 5);
+  const x = t => m.l + (t - t0) / Math.max(t1 - t0, 1) * (W - m.l - m.r);
+  const y = v => m.t + (yt.hi - v) / (yt.hi - yt.lo) * (H - m.t - m.b);
+
+  for (const v of yt.ticks) {
+    el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: css("--grid"), "stroke-width": 1 }, svg);
+    svgText(svg, m.l - 8, y(v) + 4, v.toLocaleString("fr-FR", { minimumFractionDigits: 5, maximumFractionDigits: 5 }), { "text-anchor": "end" });
+  }
+  const tt = timeTicks(t0, t1);
+  for (const d of tt.ticks) svgText(svg, x(d.getTime()), H - 8, tt.unit === "h" ? d.getHours() + " h" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), { "text-anchor": "middle" });
+
+  if (cibleVisible) {
+    el("line", { x1: m.l, x2: W - m.r, y1: y(DATA.cible), y2: y(DATA.cible), stroke: css("--text-secondary"), "stroke-width": 1 }, svg);
+    svgText(svg, W - m.r, y(DATA.cible) - 5, "Cible " + fmtPrix(DATA.cible), { "text-anchor": "end", class: "strong" });
+  } else {
+    document.getElementById("line-sub").textContent = `€ par Robux, meilleure offre active. Ta cible (${fmtPrix(DATA.cible)}) est sous l'échelle : le prix n'en est pas encore approché sur cette période.`;
+  }
+
+  // segments : coupure si le PC était éteint (trou > 30 min)
+  const segs = [[]];
+  rows.forEach((r, i) => { if (i && r.t - rows[i - 1].t > 30 * 6e4) segs.push([]); segs[segs.length - 1].push(r); });
+  for (const s of segs) {
+    if (s.length > 1) {
+      const pts = s.map(r => `${x(r.t.getTime())},${y(r.prix_min)}`);
+      el("path", { d: `M${pts.join("L")}L${x(s[s.length - 1].t.getTime())},${y(yt.lo)}L${x(s[0].t.getTime())},${y(yt.lo)}Z`, fill: css("--series-1"), "fill-opacity": 0.1 }, svg);
+      el("path", { d: "M" + pts.join("L"), fill: "none", stroke: css("--series-1"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+    } else {
+      el("circle", { cx: x(s[0].t.getTime()), cy: y(s[0].prix_min), r: 3, fill: css("--series-1") }, svg);
+    }
+  }
+  const last = rows[rows.length - 1];
+  el("circle", { cx: x(t1), cy: y(last.prix_min), r: 4, fill: css("--series-1"), stroke: css("--surface-1"), "stroke-width": 2 }, svg);
+
+  const cross = el("line", { y1: m.t, y2: H - m.b, stroke: css("--text-secondary"), "stroke-width": 1, visibility: "hidden" }, svg);
+  const dot = el("circle", { r: 5, fill: css("--series-1"), stroke: css("--surface-1"), "stroke-width": 2, visibility: "hidden" }, svg);
+  const hit = el("rect", { x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: "transparent" }, svg);
+  const tip = tooltip(box);
+  const scale = () => box.clientWidth / W;
+  hit.addEventListener("mousemove", e => {
+    const px = (e.clientX - svg.getBoundingClientRect().left) / scale();
+    const target = t0 + (px - m.l) / (W - m.l - m.r) * (t1 - t0);
+    let a = 0, b = rows.length - 1;
+    while (b - a > 1) { const c = (a + b) >> 1; rows[c].t.getTime() < target ? a = c : b = c; }
+    const r = Math.abs(rows[a].t - target) < Math.abs(rows[b].t - target) ? rows[a] : rows[b];
+    const cx = x(r.t.getTime()), cy = y(r.prix_min);
+    cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
+    dot.setAttribute("cx", cx); dot.setAttribute("cy", cy); dot.setAttribute("visibility", "visible");
+    tip.show(`${fmtDate(r.t)}<br>Prix : <b>${fmtPrix(r.prix_min)}</b><br>${esc(r.vendeur)} · qté min. ${fmtInt(r.qte_min)}<br>2e offre : ${fmtPrix(r.prix_2e)}`, cx * scale(), cy * scale());
+  });
+  hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); tip.hide(); });
+}
+
+// ---------- heures ----------
+function hourStats(rows) {
+  const h = Array.from({ length: 24 }, (_, i) => ({ h: i, sum: 0, n: 0, min: Infinity }));
+  for (const r of rows) { const s = h[r.t.getHours()]; s.sum += r.prix_min; s.n++; s.min = Math.min(s.min, r.prix_min); }
+  return h.map(s => ({ ...s, avg: s.n ? s.sum / s.n : null }));
+}
+
+function roundedTop(x, y, w, h, r) {
+  r = Math.min(r, h, w / 2);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+
+function renderHours(rows) {
+  const box = document.getElementById("hours");
+  box.innerHTML = "";
+  const stats = hourStats(rows), have = stats.filter(s => s.n);
+  if (!have.length) { box.innerHTML = '<div class="empty">Pas encore de relevés.</div>'; return; }
+  const W = box.clientWidth, H = 240, m = { l: 78, r: 16, t: 22, b: 26 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Prix moyen par heure" }, box);
+  const avgs = have.map(s => s.avg);
+  const spread = Math.max(...avgs) - Math.min(...avgs);
+  const yt = niceTicks(Math.min(...avgs) - spread * 0.4, Math.max(...avgs), 4);
+  const y = v => m.t + (yt.hi - v) / (yt.hi - yt.lo) * (H - m.t - m.b);
+  const band = (W - m.l - m.r) / 24, bw = Math.min(24, band - 2);
+  for (const v of yt.ticks) {
+    el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: css("--grid"), "stroke-width": 1 }, svg);
+    svgText(svg, m.l - 8, y(v) + 4, v.toLocaleString("fr-FR", { minimumFractionDigits: 5, maximumFractionDigits: 5 }), { "text-anchor": "end" });
+  }
+  const best = have.reduce((a, s) => s.avg < a.avg ? s : a);
+  const tip = tooltip(box);
+  const scale = () => box.clientWidth / W;
+  for (const s of stats) {
+    const cx = m.l + band * s.h + band / 2;
+    if (s.h % 3 === 0) svgText(svg, cx, H - 8, s.h + " h", { "text-anchor": "middle" });
+    if (!s.n) continue;
+    const top = y(s.avg), base = y(yt.lo);
+    el("path", { d: roundedTop(cx - bw / 2, top, bw, Math.max(base - top, 1), 4), fill: css("--series-1"), "fill-opacity": s === best ? 1 : 0.55 }, svg);
+    if (s === best) svgText(svg, cx, top - 6, "le moins cher", { "text-anchor": "middle", class: "strong" });
+    const hit = el("rect", { x: cx - band / 2, y: m.t, width: band, height: H - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", () => tip.show(`<b>${s.h} h - ${s.h + 1} h</b><br>Moyenne : <b>${fmtPrix(s.avg)}</b><br>Plus bas : ${fmtPrix(s.min)}<br>${s.n} relevés`, cx * scale(), top * scale()));
+    hit.addEventListener("mouseleave", () => tip.hide());
+  }
+}
+
+// ---------- jour x heure ----------
+function renderHeat(rows) {
+  const box = document.getElementById("heat"), leg = document.getElementById("heat-legend");
+  box.innerHTML = ""; leg.innerHTML = "";
+  if (!rows.length) { box.innerHTML = '<div class="empty">Pas encore de relevés.</div>'; return; }
+  const cells = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => ({ sum: 0, n: 0 })));
+  for (const r of rows) { const c = cells[(r.t.getDay() + 6) % 7][r.t.getHours()]; c.sum += r.prix_min; c.n++; }
+  const avgs = cells.flat().filter(c => c.n).map(c => c.sum / c.n).sort((a, b) => a - b);
+  const lo = avgs[0], hi = avgs[avgs.length - 1];
+  const ramp = [1, 2, 3, 4, 5, 6, 7].map(i => css("--seq-" + i));
+  // couleur par rang (quantiles) : une seule valeur extrême n'écrase pas le reste de l'échelle
+  const rank = v => { let a = 0, b = avgs.length; while (a < b) { const c = (a + b) >> 1; avgs[c] < v ? a = c + 1 : b = c; } return a; };
+  const color = v => avgs.length < 2 ? ramp[3] : ramp[6 - Math.min(6, Math.floor(rank(v) / avgs.length * 7))];
+  const W = box.clientWidth, m = { l: 40, r: 4, t: 4, b: 20 };
+  const cw = (W - m.l - m.r) / 24, ch = 22, H = m.t + ch * 7 + m.b;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Prix moyen par jour et par heure" }, box);
+  const tip = tooltip(box);
+  const scale = () => box.clientWidth / W;
+  JOURS.forEach((j, d) => {
+    svgText(svg, m.l - 8, m.t + d * ch + ch / 2 + 4, j, { "text-anchor": "end" });
+    for (let h = 0; h < 24; h++) {
+      const c = cells[d][h], x0 = m.l + h * cw, y0 = m.t + d * ch;
+      const avg = c.n ? c.sum / c.n : null;
+      const rect = el("rect", { x: x0 + 1, y: y0 + 1, width: cw - 2, height: ch - 2, rx: 3, fill: avg == null ? css("--surface-2") : color(avg) }, svg);
+      rect.addEventListener("mousemove", () => tip.show(`<b>${j} ${h} h</b><br>${avg == null ? "aucun relevé" : "Moyenne : <b>" + fmtPrix(avg) + "</b><br>" + c.n + " relevés"}`, (x0 + cw / 2) * scale(), y0 * scale()));
+      rect.addEventListener("mouseleave", () => tip.hide());
+    }
+  });
+  for (let h = 0; h < 24; h += 3) svgText(svg, m.l + h * cw + cw / 2, H - 6, h + " h", { "text-anchor": "middle" });
+  leg.innerHTML = `<span>plus cher ${fmtPrix(hi)}</span><span class="ramp">${ramp.map(c => `<span style="background:${c}"></span>`).join("")}</span><span>${fmtPrix(lo)} moins cher</span>`;
+}
+
+// ---------- tableau ----------
+function renderTable(rows) {
+  const last = rows.slice(-30).reverse();
+  document.getElementById("table").innerHTML = last.length ? `<table>
+    <thead><tr><th>Relevé</th><th class="num">Prix / unité</th><th class="num">2e offre</th><th>Vendeur</th><th class="num">Note</th><th class="num">Qté min.</th><th class="num">Stock</th><th>Délai</th></tr></thead>
+    <tbody>${last.map(r => `<tr><td>${fmtDate(r.t)}</td><td class="num">${fmtPrix(r.prix_min)}</td><td class="num">${fmtPrix(r.prix_2e)}</td><td>${esc(r.vendeur)}</td><td class="num">${r.note_pct ?? "-"} %</td><td class="num">${fmtInt(r.qte_min)}</td><td class="num">${fmtInt(r.stock)}</td><td>${esc(r.delai)}</td></tr>`).join("")}</tbody></table>`
+    : '<div class="empty">Pas encore de relevés.</div>';
+}
+
+function render() {
+  const rows = filtered();
+  document.querySelectorAll(".filters button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.range === rangeDays)));
+  document.getElementById("meta").innerHTML = ROWS.length
+    ? `Dernier relevé : ${fmtDate(ROWS[ROWS.length - 1].t)} · page actualisée toutes les 5 min · <a href="${esc(DATA.page_url)}" target="_blank" rel="noopener">ouvrir Eldorado</a>`
+    : "Aucun relevé : lance monitor.py une première fois.";
+  renderTiles(rows); renderLine(rows); renderHours(rows); renderHeat(rows); renderTable(rows);
+}
+
+document.querySelectorAll(".filters button").forEach(b => b.addEventListener("click", () => { rangeDays = +b.dataset.range; render(); }));
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+setTimeout(() => location.reload(), 5 * 60 * 1000);
+render();
+</script>
+</body>
+</html>

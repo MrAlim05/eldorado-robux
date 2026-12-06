@@ -1,0 +1,4 @@
+__pycache__/
+monitor.log
+config.local.json
+*.tmp

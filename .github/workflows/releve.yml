@@ -1,0 +1,38 @@
+name: Relevé prix Robux
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # GitHub peut retarder les exécutions de quelques minutes
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: releve
+  cancel-in-progress: false
+
+jobs:
+  releve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TZ: Europe/Paris
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Relevé Eldorado
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: python3 monitor.py
+
+      - name: Enregistrer l'historique
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add historique.csv docs/data.js
+          [ -f etat.json ] && git add etat.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Relevé $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
+          exit 1
