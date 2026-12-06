@@ -9,6 +9,7 @@ Un passage = un relevé :
 Usage :
   python monitor.py                 relevé normal (lancé par le Planificateur de tâches)
   python monitor.py --test-discord  envoie un message de test sur le webhook
+  python monitor.py --annonce       envoie le message avec le lien du site (à épingler)
 """
 
 from __future__ import annotations
@@ -169,6 +170,25 @@ def message_alerte(releve: dict, cfg: dict) -> dict:
     }
 
 
+def message_annonce(cfg: dict) -> dict:
+    """Message à épingler : liens vers le graphique et vers les offres."""
+    seuil = cfg["prix_cible"] + cfg["tolerance"]
+    return {
+        "username": "Eldorado Robux",
+        "content": "📌 **Suivi du prix des Robux** (relevé toutes les 5 min, même PC éteint)",
+        "embeds": [{
+            "title": "📈 Ouvrir le graphique des prix",
+            "url": cfg["page_graphique"],
+            "color": 0x257DE0,
+            "description": (
+                f"[📈 Graphique et historique]({cfg['page_graphique']})\n"
+                f"[🛒 Offres Eldorado, moins chères d'abord]({cfg['page_url']})\n\n"
+                f"Alerte dans ce salon si le prix ≤ {seuil:.5f} €/unité."
+            ),
+        }],
+    }
+
+
 def gerer_alerte(releve: dict, cfg: dict) -> None:
     """Alerte à l'entrée dans la zone, si le prix baisse encore, puis un rappel par période."""
     p = releve["prix_min"]
@@ -226,15 +246,19 @@ def main() -> int:
     cfg = {**lire_json(CONFIG, {}), **lire_json(CONFIG_LOCAL, {})}
     # sur GitHub Actions, le webhook vient du secret DISCORD_WEBHOOK
     cfg["discord_webhook"] = os.environ.get("DISCORD_WEBHOOK") or cfg.get("discord_webhook", "")
-    if "--test-discord" in sys.argv:
+    if "--test-discord" in sys.argv or "--annonce" in sys.argv:
         if not cfg.get("discord_webhook"):
             print("Renseigne discord_webhook dans config.local.json (ou la variable DISCORD_WEBHOOK).")
             return 1
-        envoyer_discord(cfg["discord_webhook"], {
-            "username": "Eldorado Robux",
-            "content": "Test : le suivi des prix Robux est bien relié à ce salon.",
-        })
-        print("Message de test envoyé.")
+        if "--annonce" in sys.argv:
+            envoyer_discord(cfg["discord_webhook"], message_annonce(cfg))
+            print("Message avec le lien du site envoyé.")
+        else:
+            envoyer_discord(cfg["discord_webhook"], {
+                "username": "Eldorado Robux",
+                "content": "Test : le suivi des prix Robux est bien relié à ce salon.",
+            })
+            print("Message de test envoyé.")
         return 0
 
     try:

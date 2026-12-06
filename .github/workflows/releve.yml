@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"   # GitHub peut retarder les exécutions de quelques minutes
   workflow_dispatch:
+    inputs:
+      annonce:
+        description: "Envoyer sur Discord le message avec le lien du site (aucun relevé)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -21,12 +26,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Message Discord avec le lien du site
+        if: ${{ inputs.annonce }}
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: python3 monitor.py --annonce
+
       - name: Relevé Eldorado
+        if: ${{ !inputs.annonce }}
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         run: python3 monitor.py
 
       - name: Enregistrer l'historique
+        if: ${{ !inputs.annonce }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
