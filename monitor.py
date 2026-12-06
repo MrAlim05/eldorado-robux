@@ -69,6 +69,8 @@ def http_json(url: str, tentatives: int = 3) -> dict:
         "User-Agent": UA_NAVIGATEUR,
         "Accept": "application/json",
         "Accept-Language": "fr-FR,fr;q=0.9",
+        # sans ce cookie, Eldorado choisit la devise selon le pays du serveur (USD sur GitHub)
+        "Cookie": "eldoradogg_currencyPreference=EUR; eldoradogg_locale=fr-FR",
     })
     for essai in range(1, tentatives + 1):
         try:
